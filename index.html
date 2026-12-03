@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>위리뷰 테스트 앱 내려받기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; color: #111; background: #f6f6f6; }
+  main { max-width: 420px; margin: 0 auto; padding: 48px 24px; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 28px; font-size: 15px; }
+  dt { color: #666; }
+  dd { margin: 0; }
+  button, .download { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; background: #c1ff00; color: #111; text-decoration: none; }
+  input { width: 100%; height: 52px; padding: 0 16px; margin: 16px 0 12px; border: 1px solid #ccc; border-radius: 12px; font-size: 16px; }
+  .note { font-size: 13px; color: #666; line-height: 1.6; margin-top: 20px; }
+  .error { color: #d33; font-size: 14px; min-height: 20px; margin: 0 0 12px; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(17, 17, 17, .85); }
+  #overlay form { width: 100%; max-width: 360px; padding: 28px 24px; border-radius: 16px; background: #fff; }
+  #overlay h2 { font-size: 18px; margin: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="page" hidden>
+  <h1>위리뷰 테스트 앱 (Android)</h1>
+  <dl>
+    <dt>버전</dt><dd id="version"></dd>
+    <dt>빌드</dt><dd id="built"></dd>
+    <dt>크기</dt><dd id="size"></dd>
+  </dl>
+  <a class="download" id="download" href="#">APK 내려받기</a>
+  <p class="note">설치할 때 "출처를 알 수 없는 앱" 설치를 허용해야 합니다. 카카오톡 등 앱 안 브라우저에서 내려받기가 안 되면 Chrome에서 여세요.</p>
+</main>
+<div id="overlay">
+  <form id="unlock">
+    <h2>접근 비밀번호</h2>
+    <input id="password" type="password" autocomplete="current-password" autofocus required>
+    <p class="error" id="unlock-error"></p>
+    <button type="submit">확인</button>
+  </form>
+</div>
+<script>
+  // Screen gate only: the APK itself is a plain file in the public repo. scripts/publish-apk.mjs fills in the hash
+  const PASSWORD_SHA256 = '44d9c158c9d480980aa2e1e8802c2207aa0a1aa668758e3fff9ff8e120b4a40e';
+  const $ = (id) => document.getElementById(id);
+  const sha256 = async (text) =>
+    [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  async function open() {
+    const info = await fetch('info.json', { cache: 'no-store' }).then((res) => res.json());
+    $('version').textContent = `${info.version} (${info.versionCode})`;
+    $('built').textContent = new Date(info.builtAt).toLocaleString('ko-KR');
+    $('size').textContent = `${(info.size / 1048576).toFixed(1)}MB`;
+    $('download').href = `${info.file}?b=${encodeURIComponent(info.builtAt)}`;
+    $('download').download = info.file;
+    $('overlay').hidden = true;
+    $('page').hidden = false;
+  }
+
+  $('unlock').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if ((await sha256($('password').value)) !== PASSWORD_SHA256) {
+      $('unlock-error').textContent = '비밀번호가 맞지 않습니다.';
+      return;
+    }
+    sessionStorage.setItem('unlocked', PASSWORD_SHA256);
+    await open();
+  });
+
+  if (sessionStorage.getItem('unlocked') === PASSWORD_SHA256) void open();
+</script>
+</body>
+</html>
